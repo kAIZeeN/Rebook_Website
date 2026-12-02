@@ -3,6 +3,46 @@
   const viewport = section?.querySelector(".carousel-track");
   const previous = section?.querySelector(".carousel-arrow[aria-label='Previous books']");
   const next = section?.querySelector(".carousel-arrow[aria-label='Next books']");
+  if (!viewport) return;
+
+  const donatedBooks = JSON.parse(localStorage.getItem("rebook-admin-book-donations") || "[]");
+  const reviewState = JSON.parse(localStorage.getItem("rebook-admin-admin-books.html-state") || '{"statuses":{}}');
+  const existingTitles = new Set([...viewport.querySelectorAll(".book-card span")]
+    .map((title) => title.textContent.trim().toLocaleLowerCase()));
+
+  donatedBooks.forEach((book) => {
+    if (reviewState.statuses?.[`donated-book-${book.id}`] !== "approved") return;
+    if (existingTitles.has((book.title || "").trim().toLocaleLowerCase())) return;
+
+    const card = document.createElement("a");
+    card.className = "book-card";
+    card.href = "books.html";
+    const cover = document.createElement("div");
+    cover.className = "book-cover";
+    if (book.image) {
+      const image = document.createElement("img");
+      image.src = book.image;
+      image.alt = `Cover of ${book.title}`;
+      cover.appendChild(image);
+    } else {
+      const placeholder = document.createElement("span");
+      placeholder.className = "homepage-cover-placeholder";
+      placeholder.textContent = book.title;
+      cover.appendChild(placeholder);
+    }
+    const title = document.createElement("span");
+    title.textContent = book.title;
+    card.append(cover, title);
+    viewport.appendChild(card);
+    existingTitles.add((book.title || "").trim().toLocaleLowerCase());
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (["rebook-admin-book-donations", "rebook-admin-admin-books.html-state"].includes(event.key)) {
+      window.location.reload();
+    }
+  });
+
   const dots = [...(section?.querySelectorAll(".carousel-dots .dot") || [])];
 
   if (!viewport || !previous || !next || dots.length === 0) return;

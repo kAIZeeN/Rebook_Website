@@ -1,51 +1,82 @@
 # ReBook
 
-ReBook is a static web-based platform for donating, borrowing, and sharing books within a community. The project promotes literacy by helping users donate unused books, browse available titles, support book access for others, and manage borrowing and donation requests.
+ReBook is a static web application for sharing books with a community. Users can browse and search the catalog, donate books or money, and submit book borrow requests. Admin pages let staff review donated books and manage borrow requests.
 
-## Project Overview
+## Run the website
 
-This project is designed as a web development website for a community book-sharing system. It includes public pages for browsing books, learning about the organization, contacting the team, donating books or money, and creating an account.
+Open the live GitHub Pages site:
 
-## Main Features
+[https://kaizeen.github.io/Rebook_Website/](https://kaizeen.github.io/Rebook_Website/)
 
-- Book browsing and viewing
-- Book donation and monetary donation forms
-- Borrow request flow
-- Login and sign-up pages
-- Contact and inquiry form
-- Admin management pages for books, users, donations, and borrowing
+There is no build step or package installation. To run a local copy instead:
 
-## Project Structure
+1. Open the project folder in a terminal.
+2. Start a local web server, for example:
 
-- `Homepage.html` — landing page
-- `about.html` — about the organization
-- `books.html` — book catalog
-- `donate.html` — donation page
-- `borrow.html` — borrowing page
-- `contact.html` — contact form
-- `login_and_signup_page.html` — authentication page
-- `admin-*.html` — admin dashboard and management pages
-- `css/` — stylesheet files
-- `assets/` — images and design assets
+   ```sh
+   python -m http.server 8000
+   ```
 
-## Run locally
+3. Open `https://kaizeen.github.io/Rebook_Website/` in your browser.
 
-Open `donatemoney.html` directly in a browser. The mock GCash checkout and confirmation are local HTML pages; no backend or payment account is required.
+You can also open `https://kaizeen.github.io/Rebook_Website/Homepage.html` directly, though using one local server address keeps the browser's saved demo data together.
 
-## How to Run
+## User instructions
 
-Because this is a front-end static website, you can run it by opening any of the HTML files in a browser.
+### Browse and search for books
 
-Recommended:
+1. Select **Books** in the navigation.
+2. Search by book title or author, or filter by status and category.
+3. Select a book card to see its details and available quantity.
+4. Select **Borrow** to submit a request. The request is saved as pending and reserves one copy.
 
-1. Open `index.html` or `Homepage.html` in your browser.
-2. Use the navigation links to explore the pages.
+### Donate a book
 
-## Program Languages Used
+1. Select **Donate**, then **Donate Books**.
+2. Enter donor details and select **Next**.
+3. Enter the book details and quantity. A cover image and description are optional.
+4. Select **Submit**. The donation will appear in the admin Books page for review; it will not appear in the public catalog until approved.
+5. If the title matches a book already in the catalog, the approved quantity is added to that book instead of creating another public listing.
+
+### Donate money
+
+1. Select **Donate**, then **Donate Money**.
+2. Complete the donation form and follow the on-screen checkout steps. Checkout is a local demo flow.
+
+## Admin instructions
+
+go to `https://kaizeen.github.io/Rebook_Website/admin-login.html` directly, or select **Log Out** from an admin page to return to the admin login screen.
+
+Demo login:
+
+- Username: `admin`
+- Password: `admin123`
+
+From the admin navigation:
+
+- **Dashboard** shows project summary counts.
+- **Books** shows inventory and pending donated books. Use **Approve** to publish a new donated title or add its quantity to an existing book. Use **Reject** to keep it out of the public catalog.
+- **Borrow Request** shows submitted requests. Approve or reject requests, and mark approved books as returned. Rejected requests and returned books restore their reserved copy.
+- **Donations** shows money donation records.
+- **Users** shows users created through the demo sign-up flow.
+
+## Project files
+
+- `Homepage.html` - public landing page
+- `books.html`, `book-detail.html` - public book catalog and details
+- `donate.html`, `donatebooks.html`, `donatebooks-details.html` - donation pages
+- `borrow.html`, `borrow-confirmation.html` - book borrow request flow
+- `admin-login.html`, `admin-dashboard.html`, `admin-books.html`, `admin-borrow.html`, `admin-donation.html`, `admin-users.html` - admin pages
+- `css/` - page and component styles
+- `javascript/` - browser interactions and demo data handling
+- `assets/` - images and other visual assets
+
+## Data and demo limitations
+
+This project is a front-end demo with no server or database. Forms and admin changes are stored in the browser's `localStorage`; they are only available in the same browser profile and local site address. Clearing site data removes them. The demo admin login is implemented in client-side JavaScript and is not secure for production use.
+
+## Technologies
 
 - HTML
 - CSS
-
-## Notes
-
-This is a front-end project intended for learning and presentation. It does not include a database or backend server yet.
+- JavaScript
