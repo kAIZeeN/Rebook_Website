@@ -56,7 +56,8 @@
 .books-page:has(#s-all:checked) label[for="s-all"],
 .books-page:has(#s-available:checked) label[for="s-available"],
 .books-page:has(#s-reserved:checked) label[for="s-reserved"],
-.books-page:has(#s-borrowed:checked) label[for="s-borrowed"] { background: var(--blue); color: var(--white); }
+.books-page:has(#s-borrowed:checked) label[for="s-borrowed"],
+.books-page:has(#s-unavailable:checked) label[for="s-unavailable"] { background: var(--blue); color: var(--white); }
 
 /* active category card */
 .books-page:has(#c-arts:checked) label[for="c-arts"],

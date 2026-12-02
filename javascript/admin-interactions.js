@@ -33,6 +33,156 @@ function lowerText(value) {
   return (value || "").trim().toLowerCase();
 }
 
+var defaultBookQuantities = {
+  "book-1": 1, "book-2": 5, "book-3": 3, "book-4": 2,
+  "book-5": 1, "book-6": 1, "book-7": 1, "book-8": 1,
+  "book-9": 1, "book-10": 1, "book-11": 1, "book-12": 1
+};
+var builtInBookIdsByTitle = {
+  "sons of the sword (featured story)": "book-1",
+  "in the town: a book of london verses": "book-2",
+  "a history of the american people": "book-3",
+  "narrative of the surveying voyages of his majesty's ships adventure and beagle, vol. 3": "book-4",
+  "the confessions of a dancing girl": "book-5",
+  "a social mirage": "book-6",
+  "voyage du bornou au baguirmi": "book-7",
+  "poems": "book-8",
+  "the spring chicken at mrs. martin's": "book-9",
+  "modern english biography": "book-10",
+  "the natural history of pliny, vol. 6": "book-11",
+  "the city of god, vol. 1": "book-12"
+};
+
+function changeBookQuantity(bookId, amount) {
+  var donatedBooks = readAdminData("rebook-admin-book-donations", []);
+  var donatedBook = donatedBooks.find(function (book) { return book.id === bookId; });
+  if (donatedBook) {
+    donatedBook.quantity = Math.max(0, Number(donatedBook.quantity || 0) + amount);
+    saveAdminData("rebook-admin-book-donations", donatedBooks);
+    return;
+  }
+
+  var quantities = readAdminData("rebook-book-quantities", {});
+  var current = Number(quantities[bookId] ?? defaultBookQuantities[bookId] ?? 0);
+  quantities[bookId] = Math.max(0, current + amount);
+  saveAdminData("rebook-book-quantities", quantities);
+}
+
+function getBookQuantity(bookId) {
+  var donatedBook = readAdminData("rebook-admin-book-donations", []).find(function (book) {
+    return book.id === bookId;
+  });
+  if (donatedBook) return Number(donatedBook.quantity || 0);
+  var quantities = readAdminData("rebook-book-quantities", {});
+  return Number(quantities[bookId] ?? defaultBookQuantities[bookId] ?? 0);
+}
+
+function recordApprovedBookCopies(quantity) {
+  var approvedCopies = Number(readAdminData("rebook-admin-approved-book-copies", 0));
+  saveAdminData("rebook-admin-approved-book-copies", approvedCopies + Number(quantity || 0));
+}
+
+function setupInventoryColumns(tableBody) {
+  var headerRow = tableBody.closest("table").querySelector("thead tr");
+  var actionsHeader = headerRow.lastElementChild;
+  ["Quantity", "Stock status"].forEach(function (label) {
+    var th = document.createElement("th");
+    th.scope = "col";
+    th.textContent = label;
+    headerRow.insertBefore(th, actionsHeader);
+  });
+
+  Array.from(tableBody.rows).forEach(function (row) {
+    var title = lowerText(row.querySelector(".book-title-cell span")?.textContent || row.cells[0].textContent);
+    var bookId = row.dataset.donatedBook === "true"
+      ? (row.dataset.adminKey || "").replace("donated-book-", "")
+      : builtInBookIdsByTitle[title];
+    var quantity = document.createElement("td");
+    quantity.dataset.inventoryQuantity = bookId || "";
+    var stock = document.createElement("td");
+    stock.dataset.inventoryStatus = bookId || "";
+    if (bookId) {
+      quantity.textContent = getBookQuantity(bookId);
+      stock.textContent = Number(quantity.textContent) > 0 ? "Available" : "Unavailable";
+    } else {
+      quantity.textContent = "—";
+      stock.textContent = "—";
+    }
+    var actionsCell = row.lastElementChild;
+    row.insertBefore(quantity, actionsCell);
+    row.insertBefore(stock, actionsCell);
+  });
+}
+
+function refreshInventoryRow(bookId) {
+  var row = document.querySelector('[data-inventory-quantity="' + bookId + '"]')?.closest("tr");
+  if (!row) return;
+  var quantity = getBookQuantity(bookId);
+  row.querySelector("[data-inventory-quantity]").textContent = quantity;
+  row.querySelector("[data-inventory-status]").textContent = quantity > 0 ? "Available" : "Unavailable";
+}
+
+function updateBorrowInventory(row, nextStatus) {
+  var requestId = (row.dataset.adminKey || "").replace("borrow-request-", "");
+  var requests = readAdminData("rebook-admin-borrow-requests", []);
+  var request = requests.find(function (item) { return item.id === requestId; });
+  if (!request) return true;
+
+  var wasReserved = request.inventoryReserved;
+  if (wasReserved === undefined) wasReserved = !["rejected", "returned"].includes(row.dataset.adminStatus);
+  var shouldBeReserved = nextStatus === "approved" || nextStatus === "pending";
+  if (shouldBeReserved && !wasReserved) {
+    if (getBookQuantity(request.bookId) < 1) {
+      showAdminMessage("This book has no available copies to reserve.");
+      return false;
+    }
+    changeBookQuantity(request.bookId, -1);
+  } else if (!shouldBeReserved && wasReserved) {
+    changeBookQuantity(request.bookId, 1);
+  }
+
+  request.inventoryReserved = shouldBeReserved;
+  saveAdminData("rebook-admin-borrow-requests", requests);
+  refreshInventoryRow(request.bookId);
+  return true;
+}
+
+function mergeApprovedDonation(row, state) {
+  var donationId = (row.dataset.adminKey || "").replace("donated-book-", "");
+  var donations = readAdminData("rebook-admin-book-donations", []);
+  var donation = donations.find(function (book) { return book.id === donationId; });
+  if (!donation) return false;
+
+  var normalizedTitle = lowerText(donation.title).replace(/\s+/g, " ");
+  var builtInId = builtInBookIdsByTitle[normalizedTitle];
+  var merged = false;
+  if (builtInId) {
+    changeBookQuantity(builtInId, Number(donation.quantity || 0));
+    refreshInventoryRow(builtInId);
+    recordApprovedBookCopies(donation.quantity);
+    merged = true;
+  } else {
+    var approvedDuplicate = donations.find(function (book) {
+      return book.id !== donationId
+        && lowerText(book.title).replace(/\s+/g, " ") === normalizedTitle
+        && state.statuses["donated-book-" + book.id] === "approved"
+        && state.removed.indexOf("donated-book-" + book.id) === -1;
+    });
+    if (approvedDuplicate) {
+      approvedDuplicate.quantity = Number(approvedDuplicate.quantity || 0) + Number(donation.quantity || 0);
+      if (!approvedDuplicate.image && donation.image) approvedDuplicate.image = donation.image;
+      merged = true;
+    } else {
+      return false;
+    }
+  }
+
+  donations = donations.filter(function (book) { return book.id !== donationId; });
+  saveAdminData("rebook-admin-book-donations", donations);
+  state.removed.push("donated-book-" + donationId);
+  return true;
+}
+
 if (adminPage === "admin-donation.html") {
   setupDonationTable();
 } else if (adminPage === "admin-dashboard.html") {
@@ -50,6 +200,8 @@ function setupDashboardStats() {
     var users = readAdminData("rebook-registered-users", []);
     var userState = readAdminData("rebook-admin-admin-users.html-state", { removed: [] });
     var borrowState = readAdminData("rebook-admin-admin-borrow.html-state", { removed: [], statuses: {} });
+    var borrowRequests = readAdminData("rebook-admin-borrow-requests", []);
+    var inventoryQuantities = readAdminData("rebook-book-quantities", {});
     var donorEmails = [];
 
     var activeDonations = donations.filter(function (donation) {
@@ -57,7 +209,7 @@ function setupDashboardStats() {
     });
     var activeBooks = books.filter(function (book) {
       var key = "donated-book-" + book.id;
-      return bookState.removed.indexOf(key) === -1 && bookState.statuses[key] !== "rejected";
+      return bookState.removed.indexOf(key) === -1 && bookState.statuses[key] === "approved";
     });
     var activeUsers = users.filter(function (user) {
       return userState.removed.indexOf("registered-" + user.email.toLowerCase()) === -1;
@@ -75,7 +227,32 @@ function setupDashboardStats() {
       return borrowState.statuses[key] === "returned" && borrowState.removed.indexOf(key) === -1;
     }).length;
 
-    document.querySelector('[data-dashboard-stat="books"]').textContent = (12500 + activeBooks.length).toLocaleString("en-PH");
+    var donatedBookCopies = activeBooks.reduce(function (sum, book) {
+      var heldCopies = borrowRequests.reduce(function (held, request) {
+        if (request.bookId !== book.id || borrowState.removed.indexOf("borrow-request-" + request.id) !== -1) return held;
+        var status = borrowState.statuses["borrow-request-" + request.id] || "pending";
+        var holdsCopy = request.inventoryReserved;
+        if (holdsCopy === undefined) holdsCopy = status === "pending" || status === "approved";
+        return held + (holdsCopy ? 1 : 0);
+      }, 0);
+      return sum + Number(book.quantity || 0) + heldCopies;
+    }, 0);
+    var inventoryAddedCopies = Object.keys(defaultBookQuantities).reduce(function (sum, bookId) {
+      var heldCopies = borrowRequests.reduce(function (held, request) {
+        if (request.bookId !== bookId || borrowState.removed.indexOf("borrow-request-" + request.id) !== -1) return held;
+        var status = borrowState.statuses["borrow-request-" + request.id] || "pending";
+        var holdsCopy = request.inventoryReserved;
+        if (holdsCopy === undefined) holdsCopy = status === "pending" || status === "approved";
+        return held + (holdsCopy ? 1 : 0);
+      }, 0);
+      var totalCopies = Number(inventoryQuantities[bookId] ?? defaultBookQuantities[bookId]) + heldCopies;
+      return sum + Math.max(0, totalCopies - defaultBookQuantities[bookId]);
+    }, 0);
+    var mergedBuiltInCopies = Math.max(
+      inventoryAddedCopies,
+      Number(readAdminData("rebook-admin-approved-book-copies", 0))
+    );
+    document.querySelector('[data-dashboard-stat="books"]').textContent = (12500 + donatedBookCopies + mergedBuiltInCopies).toLocaleString("en-PH");
     document.querySelector('[data-dashboard-stat="users"]').textContent = (9500 + activeUsers.length).toLocaleString("en-PH");
     document.querySelector('[data-dashboard-stat="funds"]').textContent = String.fromCharCode(8369) + (10200 + moneyTotal).toLocaleString("en-PH");
     document.querySelector('[data-dashboard-stat="returned"]').textContent = (100 + returnCount).toLocaleString("en-PH");
@@ -83,6 +260,7 @@ function setupDashboardStats() {
   }
 
   updateStats();
+  window.addEventListener("pageshow", updateStats);
   window.addEventListener("storage", updateStats);
 }
 
@@ -134,7 +312,22 @@ function setupAdminTable() {
   var tableBody = adminMain.querySelector("tbody");
   if (!tableBody) return;
 
-  if (adminPage === "admin-books.html") addDonatedBooks(tableBody);
+  if (adminPage === "admin-books.html") {
+    addDonatedBooks(tableBody);
+    setupInventoryColumns(tableBody);
+    window.addEventListener("storage", function (event) {
+      if (event.key !== "rebook-book-quantities" && event.key !== "rebook-admin-book-donations") return;
+      tableBody.querySelectorAll("[data-inventory-quantity]").forEach(function (cell) {
+        var bookId = cell.dataset.inventoryQuantity;
+        if (bookId) refreshInventoryRow(bookId);
+      });
+    });
+  }
+  if (adminPage === "admin-borrow.html") {
+    window.addEventListener("storage", function (event) {
+      if (event.key === "rebook-admin-borrow-requests") window.location.reload();
+    });
+  }
   if (adminPage === "admin-borrow.html") addBorrowRequests(tableBody);
   if (adminPage === "admin-users.html") addRegisteredUsers(tableBody);
 
@@ -146,6 +339,7 @@ function setupAdminTable() {
 
   for (var i = 0; i < rows.length; i++) {
     var row = rows[i];
+    if (row.dataset.empty === "true") continue;
     var key = row.dataset.adminKey || adminPage + "-" + i;
     row.dataset.adminKey = key;
     row.dataset.adminStatus = state.statuses[key] || "pending";
@@ -312,7 +506,9 @@ function setupAdminTable() {
         showAdminMessage("Approve the borrow request before marking the book returned.");
         return;
       }
-      row.dataset.adminStatus = row.dataset.adminStatus === "returned" ? "approved" : "returned";
+      var returnStatus = row.dataset.adminStatus === "returned" ? "approved" : "returned";
+      if (!updateBorrowInventory(row, returnStatus)) return;
+      row.dataset.adminStatus = returnStatus;
       state.statuses[key] = row.dataset.adminStatus;
       button.title = row.dataset.adminStatus === "returned" ? "Undo return" : "Mark returned";
       button.setAttribute("aria-label", button.title);
@@ -321,7 +517,17 @@ function setupAdminTable() {
       filterAdminRows();
       showAdminMessage(row.dataset.adminStatus === "returned" ? "Book marked returned." : "Return mark removed.");
     } else if (button.classList.contains("approve-action") || button.classList.contains("reject-action")) {
-      row.dataset.adminStatus = button.classList.contains("approve-action") ? "approved" : "rejected";
+      var nextStatus = button.classList.contains("approve-action") ? "approved" : "rejected";
+      if (adminPage === "admin-borrow.html" && !updateBorrowInventory(row, nextStatus)) return;
+      if (adminPage === "admin-books.html" && row.dataset.donatedBook === "true"
+        && nextStatus === "approved" && mergeApprovedDonation(row, state)) {
+        saveState();
+        row.remove();
+        filterAdminRows();
+        showAdminMessage("Donation approved and added to the existing book.");
+        return;
+      }
+      row.dataset.adminStatus = nextStatus;
       state.statuses[key] = row.dataset.adminStatus;
       updateStatusLabel(row);
       saveState();
@@ -459,6 +665,17 @@ function addDonatedBooks(tableBody) {
 
 function addBorrowRequests(tableBody) {
   var requests = readAdminData("rebook-admin-borrow-requests", []);
+  if (!requests.length) {
+    var emptyRow = document.createElement("tr");
+    emptyRow.dataset.empty = "true";
+    var emptyCell = document.createElement("td");
+    emptyCell.colSpan = 5;
+    emptyCell.textContent = "No borrow requests yet.";
+    emptyRow.appendChild(emptyCell);
+    tableBody.appendChild(emptyRow);
+    return;
+  }
+
   for (var i = 0; i < requests.length; i++) {
     var request = requests[i];
     var row = document.createElement("tr");

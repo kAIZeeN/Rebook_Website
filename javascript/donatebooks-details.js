@@ -8,6 +8,10 @@ const otherLanguageInput = document.getElementById("language-other");
 const otherCategoryInput = document.getElementById("category-other");
 let bookImagePreviewUrl;
 
+function normalizeBookTitle(value) {
+  return (value || "").normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase();
+}
+
 function toggleOtherInput(select, input) {
   const showInput = select.value === "other";
   input.hidden = !showInput;
@@ -30,8 +34,19 @@ bookImageInput.addEventListener("change", () => {
   bookImagePreview.hidden = false;
 });
 
-document.getElementById("submit-book-donation").addEventListener("click", () => {
+document.getElementById("submit-book-donation").addEventListener("click", async () => {
   if (!bookInfoForm.reportValidity()) return;
+
+  const imageFile = bookImageInput.files[0];
+  let image = "";
+  if (imageFile) {
+    image = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(imageFile);
+    });
+  }
 
   const donorName = [
     donorParams.get("firstName"),
@@ -48,19 +63,35 @@ document.getElementById("submit-book-donation").addEventListener("click", () => 
   });
 
   const donatedBooks = JSON.parse(localStorage.getItem("rebook-admin-book-donations") || "[]");
-  donatedBooks.push({
-    id: params.get("reference"),
-    donor: donorName || "Donor",
-    email: donorParams.get("email") || "",
-    title: document.getElementById("book-title").value.trim(),
-    author: document.getElementById("author").value.trim(),
-    isbn: document.getElementById("ISBN").value.trim(),
-    language: languageSelect.value === "other" ? otherLanguageInput.value.trim() : languageSelect.selectedOptions[0].text,
-    condition: document.getElementById("condition").selectedOptions[0].text,
-    category: categorySelect.value === "other" ? otherCategoryInput.value.trim() : categorySelect.selectedOptions[0].text,
-    description: document.getElementById("description").value.trim(),
-    date: new Date().toISOString()
+  const title = document.getElementById("book-title").value.trim();
+  const quantity = Number(document.getElementById("quantity").value) || 1;
+  const normalizedTitle = normalizeBookTitle(title);
+  const bookReviewState = JSON.parse(localStorage.getItem("rebook-admin-admin-books.html-state") || '{"statuses":{}}');
+  const existingPendingBook = donatedBooks.find((book) => {
+    const status = bookReviewState.statuses?.[`donated-book-${book.id}`] || "pending";
+    return normalizeBookTitle(book.title) === normalizedTitle && status === "pending";
   });
+
+  if (existingPendingBook) {
+    existingPendingBook.quantity = Number(existingPendingBook.quantity || 0) + quantity;
+    if (!existingPendingBook.image && image) existingPendingBook.image = image;
+  } else {
+    donatedBooks.push({
+      id: params.get("reference"),
+      donor: donorName || "Donor",
+      image,
+      quantity,
+      email: donorParams.get("email") || "",
+      title,
+      author: document.getElementById("author").value.trim(),
+      isbn: document.getElementById("ISBN").value.trim(),
+      language: languageSelect.value === "other" ? otherLanguageInput.value.trim() : languageSelect.selectedOptions[0].text,
+      condition: document.getElementById("condition").selectedOptions[0].text,
+      category: categorySelect.value === "other" ? otherCategoryInput.value.trim() : categorySelect.selectedOptions[0].text,
+      description: document.getElementById("description").value.trim(),
+      date: new Date().toISOString()
+    });
+  }
   localStorage.setItem("rebook-admin-book-donations", JSON.stringify(donatedBooks));
 
   window.location.assign(`donate-book-confirmation.html?${params.toString()}`);

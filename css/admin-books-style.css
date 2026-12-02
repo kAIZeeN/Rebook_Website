@@ -210,7 +210,7 @@ select:focus-visible {
 
 .admin-books__table {
   width: 100%;
-  min-width: 650px;
+  min-width: 1100px;
   border-collapse: collapse;
   table-layout: fixed;
   font-size: 11px;
@@ -241,11 +241,13 @@ select:focus-visible {
   white-space: nowrap;
 }
 
-.admin-books__table th:nth-child(1) { width: 25%; }
-.admin-books__table th:nth-child(2) { width: 27%; }
-.admin-books__table th:nth-child(3) { width: 17%; }
-.admin-books__table th:nth-child(4) { width: 16%; }
-.admin-books__table th:nth-child(5) { width: 15%; }
+.admin-books__table th:nth-child(1) { width: 24%; }
+.admin-books__table th:nth-child(2) { width: 18%; }
+.admin-books__table th:nth-child(3) { width: 14%; }
+.admin-books__table th:nth-child(4) { width: 12%; }
+.admin-books__table th:nth-child(5) { width: 8%; }
+.admin-books__table th:nth-child(6) { width: 11%; }
+.admin-books__table th:nth-child(7) { width: 13%; }
 
 .admin-books__table td {
   height: 48px;

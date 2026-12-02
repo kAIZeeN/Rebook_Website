@@ -15,6 +15,7 @@
 /* status badges */
 .status { font-weight: 700; }
 .status--available { color: var(--green); }
+.status--unavailable { color: var(--borrowed-ink); }
 .status--reserved  { color: var(--reserved-ink); }
 .status--borrowed  { color: var(--borrowed-ink); }
 .pill-badge {

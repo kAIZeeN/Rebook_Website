@@ -45,9 +45,9 @@
       </ul>
 
       <div class="navbar-right">
-        <label class="search-box" aria-label="Search for a book">
+        <label class="search-box" aria-label="Search books by title or author">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input type="search" placeholder="Search for a book" aria-label="Search for a book">
+          <input type="search" placeholder="Search by title or author" aria-label="Search books by title or author">
         </label>
         <button id="darkmodebtn" class="darkbtn" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
           <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
@@ -72,6 +72,9 @@
         <table class="info-table">
           <caption class="sr-only" data-book-field="caption">Details of Sons of the Sword (Featured Story)</caption>
           <tbody>
+            <tr><th scope="row">Quantity</th><td data-book-field="quantity">1</td></tr>
+            <tr><th scope="row">Reserved copies</th><td data-book-field="reserved">0</td></tr>
+            <tr><th scope="row">Borrowed copies</th><td data-book-field="borrowed">0</td></tr>
             <tr><th scope="row">Book Title</th><td data-book-field="title">Sons of the Sword (Featured Story)</td></tr>
             <tr><th scope="row">Author/s</th><td data-book-field="author">Georges Surdez</td></tr>
             <tr><th scope="row">Language</th><td data-book-field="language">English</td></tr>
@@ -95,6 +98,7 @@
     </div>
   </footer>
 <script src="javascript/darkbtn.js"></script>
+<script src="javascript/book-inventory.js"></script>
 <script src="javascript/book-detail.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
